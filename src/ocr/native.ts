@@ -21,7 +21,8 @@ export function cleanPage(page: OcrPage): OcrPage {
     );
     if (words.length > 0 && finite(line.box)) lines.push({ words, box: line.box });
   }
-  return { width: page.width, height: page.height, lines };
+  const faces = (page.faces ?? []).filter((f) => finite(f) && f.w > 0 && f.h > 0);
+  return { width: page.width, height: page.height, lines, faces };
 }
 
 export function createNativeEngine({ encode, read }: NativeConfig): OcrEngine {

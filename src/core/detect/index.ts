@@ -10,27 +10,36 @@ export { CATEGORIES } from "./types";
 const PRIORITY: Category[] = [
   "cpf",
   "cnpj",
+  "boleto",
+  "device",
   "card",
   "pix",
+  "crypto",
   "credential",
   "url-secret",
   "phone",
   "document",
+  "tracking",
   "bank",
   "secret",
+  "money",
   "birthdate",
   "email",
+  "handle",
   "cep",
+  "geo",
   "ip",
   "plate",
   "term",
   "qr",
+  "face",
+  "health",
   "name",
   "address",
 ];
 
 // Whole-line categories overlap everything by design and must not hide the specific match.
-const NON_EXCLUSIVE = new Set<Category>(["address", "name"]);
+const NON_EXCLUSIVE = new Set<Category>(["address", "name", "health"]);
 
 function resolve(lines: { ctx: LineCtx; match: Match }[]): { ctx: LineCtx; match: Match }[] {
   const ranked = [...lines].sort((a, b) => {
@@ -87,6 +96,31 @@ function preview(category: Category, text: string): string {
 export interface DetectOptions {
   // The person's own "always hide" list.
   terms?: string[];
+}
+
+// The system reader's box hugs the eyes and mouth; hair and ears identify someone too.
+const FACE_MARGIN = 0.25;
+
+export function faceDetections(page: OcrPage, label: string): Detection[] {
+  return (page.faces ?? []).map((f, i) => {
+    const x = Math.max(0, f.x - f.w * FACE_MARGIN);
+    const y = Math.max(0, f.y - f.h * FACE_MARGIN * 1.4);
+    return {
+      id: `face:${i}`,
+      category: "face",
+      confidence: "high",
+      text: "",
+      boxes: [
+        {
+          x,
+          y,
+          w: Math.min(page.width, f.x + f.w * (1 + FACE_MARGIN)) - x,
+          h: Math.min(page.height, f.y + f.h * (1 + FACE_MARGIN)) - y,
+        },
+      ],
+      preview: label,
+    };
+  });
 }
 
 export function detect(page: OcrPage, options: DetectOptions = {}): Detection[] {

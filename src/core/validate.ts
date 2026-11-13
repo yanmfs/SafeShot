@@ -104,3 +104,94 @@ export function entropy(value: string): number {
   }
   return bits;
 }
+
+// Febraban "módulo 10": weights 2 and 1 from the right, products above 9 add their digits.
+export function mod10Digit(digits: string): number {
+  let sum = 0;
+  [...digits].reverse().forEach((c, i) => {
+    const n = Number(c) * (i % 2 === 0 ? 2 : 1);
+    sum += n > 9 ? n - 9 : n;
+  });
+  return (10 - (sum % 10)) % 10;
+}
+
+// "Módulo 11" with weights 2 to 9 from the right, as used by utility bills and the NF-e key.
+export function mod11Weighted(digits: string): number {
+  return [...digits].reverse().reduce((acc, c, i) => acc + Number(c) * (2 + (i % 8)), 0) % 11;
+}
+
+// The typed line of a boleto: 47 digits for bank slips, 48 for utilities and taxes. Each block
+// carries its own check digit, so OCR errors and random numbers almost never pass.
+export function isValidBoleto(value: string): boolean {
+  const d = digitsOf(value);
+  if (d.length === 47) {
+    return (
+      mod10Digit(d.slice(0, 9)) === Number(d[9]) &&
+      mod10Digit(d.slice(10, 20)) === Number(d[20]) &&
+      mod10Digit(d.slice(21, 31)) === Number(d[31])
+    );
+  }
+  if (d.length === 48 && d[0] === "8") {
+    const blocks = [0, 12, 24, 36].map((at) => d.slice(at, at + 12));
+    const byTen = d[2] === "6" || d[2] === "7";
+    return blocks.every((block) => {
+      const body = block.slice(0, 11);
+      const rest = mod11Weighted(body);
+      const dv = byTen ? mod10Digit(body) : rest < 2 ? 0 : 11 - rest;
+      return dv === Number(block[11]);
+    });
+  }
+  return false;
+}
+
+// The 44-digit access key printed on every NF-e and NFC-e receipt.
+export function isValidNfeKey(value: string): boolean {
+  const d = digitsOf(value);
+  if (d.length !== 44) return false;
+  const rest = mod11Weighted(d.slice(0, 43));
+  return (rest < 2 ? 0 : 11 - rest) === Number(d[43]);
+}
+
+// Correios tracking numbers (UPU S10): two letters, eight digits, a check digit, the country.
+export function isValidTracking(value: string): boolean {
+  const m = /^[A-Z]{2}(\d{8})(\d)[A-Z]{2}$/.exec(value);
+  if (!m?.[1]) return false;
+  const rest = weighted([...m[1]].map(Number), [8, 6, 4, 2, 3, 5, 9, 7]) % 11;
+  const dv = rest === 0 ? 5 : rest === 1 ? 0 : 11 - rest;
+  return dv === Number(m[2]);
+}
+
+export function isValidIban(value: string): boolean {
+  const iban = value.replace(/\s/g, "").toUpperCase();
+  if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(iban)) return false;
+  const moved = iban.slice(4) + iban.slice(0, 4);
+  let rest = 0;
+  for (const c of moved) {
+    const n = /\d/.test(c) ? c : String(c.charCodeAt(0) - 55);
+    for (const digit of n) rest = (rest * 10 + Number(digit)) % 97;
+  }
+  return rest === 1;
+}
+
+const BECH32 = "qpzry9x8gf2tvdw0s3jn54khce6mua7l";
+
+// Native SegWit and Taproot addresses (bc1…) end in a six-character checksum (BIP 173 and 350).
+export function isValidBech32(value: string): boolean {
+  const address = value.toLowerCase();
+  const sep = address.lastIndexOf("1");
+  if (sep < 1 || address.length - sep < 7 || address.length > 90) return false;
+  const data = [...address.slice(sep + 1)].map((c) => BECH32.indexOf(c));
+  if (data.some((n) => n < 0)) return false;
+  const hrp = [...address.slice(0, sep)].map((c) => c.charCodeAt(0));
+  const values = [...hrp.map((c) => c >> 5), 0, ...hrp.map((c) => c & 31), ...data];
+  const GEN = [0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3];
+  let chk = 1;
+  for (const v of values) {
+    const top = chk >> 25;
+    chk = ((chk & 0x1ffffff) << 5) ^ v;
+    GEN.forEach((g, i) => {
+      if ((top >> i) & 1) chk ^= g;
+    });
+  }
+  return chk === 1 || chk === 0x2bc830a3;
+}

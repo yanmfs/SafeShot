@@ -12,6 +12,7 @@ describe("native engine", () => {
       width: 100,
       height: 40,
       lines: [{ words: [{ text: "CPF", box: box(1, 2, 30, 10) }], box: box(1, 2, 30, 10) }],
+      faces: [box(50, 5, 20, 20)],
     };
     const progress: number[] = [];
     const engine = createNativeEngine({
@@ -56,5 +57,15 @@ describe("cleanPage", () => {
     const cleaned = cleanPage(page);
     expect(cleaned.lines).toHaveLength(1);
     expect(cleaned.lines[0]?.words.map((w) => w.text)).toEqual(["ok"]);
+  });
+
+  it("keeps the faces the reader found and drops boxes without area", () => {
+    const cleaned = cleanPage({
+      width: 10,
+      height: 10,
+      lines: [],
+      faces: [box(1, 1, 4, 4), box(0, 0, 0, 3), box(Number.NaN, 0, 2, 2)],
+    });
+    expect(cleaned.faces).toEqual([box(1, 1, 4, 4)]);
   });
 });

@@ -54,6 +54,11 @@ const cases: Cases = {
       ["Título de eleitor 1234 5678 9012"],
       [`PIS: ${makePis(1)}`],
       ["Registro Geral", "1234567"],
+      ["RENAVAM 00835123456"],
+      ["Cartão do SUS: 898 0012 3456 7890"],
+      ["CTPS 1234567 série 0012"],
+      ["Chassi 9BWZZZ377VT004251"],
+      ["Chassi:", "9bwzzz377vt004251"],
     ],
     negative: [
       ["Valor R$ 1.234.567,89"],
@@ -61,6 +66,8 @@ const cases: Cases = {
       ["RG 123"],
       ["Total 12345678"],
       ["Matrícula valor R$ 1.234.567,89 pago"],
+      ["Chassi ABCDEFGHJKLMNPRST"],
+      ["Pedido 9BWZZZ377VT004251"],
     ],
   },
   secret: {
@@ -71,6 +78,11 @@ const cases: Cases = {
       ["PIN 4821"],
       ["token: a1b2c3d4e5"],
       ["OTP is 123456"],
+      ["CVV: 123"],
+      ["Código de segurança 4821"],
+      ["Seu código de verificação do WhatsApp é 123-456"],
+      ["Your verification code is 482913"],
+      ["Use o código 5821 para acessar. Não compartilhe."],
     ],
     negative: [
       ["Senha incorreta"],
@@ -78,6 +90,9 @@ const cases: Cases = {
       ["digite o código"],
       ["PIN"],
       ["senha: abc"],
+      ["Código do produto 12345"],
+      ["CVV"],
+      ["Código de acesso enviado por SMS"],
     ],
   },
   phone: {

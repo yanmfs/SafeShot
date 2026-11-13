@@ -19,6 +19,8 @@ export interface OcrPage {
   width: number;
   height: number;
   lines: OcrLine[];
+  // Only the system readers find faces; Tesseract leaves this empty.
+  faces?: Box[];
 }
 
 export const CATEGORIES = [
@@ -39,8 +41,17 @@ export const CATEGORIES = [
   "ip",
   "credential",
   "url-secret",
+  "boleto",
+  "money",
+  "geo",
+  "device",
+  "tracking",
+  "crypto",
+  "handle",
+  "health",
   "term",
   "qr",
+  "face",
 ] as const;
 
 export type Category = (typeof CATEGORIES)[number];

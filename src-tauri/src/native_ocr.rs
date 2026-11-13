@@ -46,6 +46,8 @@ pub struct Page {
     pub width: u32,
     pub height: u32,
     pub lines: Vec<Line>,
+    // Found in the same pass as the text, so a photo in a screenshot can be covered too.
+    pub faces: Vec<Rect>,
 }
 
 /// Width and height from the PNG header, so the caller does not have to send them separately.
@@ -88,8 +90,8 @@ mod mac {
     use objc2::{msg_send, AnyThread};
     use objc2_foundation::{NSArray, NSData, NSDictionary, NSError, NSRange, NSString};
     use objc2_vision::{
-        VNImageRequestHandler, VNRecognizeTextRequest, VNRecognizedText, VNRectangleObservation,
-        VNRequest, VNRequestTextRecognitionLevel,
+        VNDetectFaceRectanglesRequest, VNImageRequestHandler, VNRecognizeTextRequest,
+        VNRecognizedText, VNRectangleObservation, VNRequest, VNRequestTextRecognitionLevel,
     };
 
     // Vision measures from the bottom left corner, in fractions of the image.
@@ -159,10 +161,11 @@ mod mac {
         ]);
         request.setRecognitionLanguages(&languages);
 
-        let requests: Retained<NSArray<VNRequest>> =
-            NSArray::from_retained_slice(&[Retained::into_super(Retained::into_super(
-                request.clone(),
-            ))]);
+        let faces_request = unsafe { VNDetectFaceRectanglesRequest::new() };
+        let requests: Retained<NSArray<VNRequest>> = NSArray::from_retained_slice(&[
+            Retained::into_super(Retained::into_super(request.clone())),
+            Retained::into_super(Retained::into_super(faces_request.clone())),
+        ]);
         handler
             .performRequests_error(&requests)
             .map_err(|e| OcrError::Failed(e.localizedDescription().to_string()))?;
@@ -196,10 +199,19 @@ mod mac {
                 lines.push(Line { words, area });
             }
         }
+        let faces = unsafe { faces_request.results() }
+            .iter()
+            .flat_map(|r| r.iter())
+            .map(|face| {
+                let b = unsafe { face.boundingBox() };
+                to_pixels(b.origin.x, b.origin.y, b.size.width, b.size.height, w, h)
+            })
+            .collect();
         Ok(Page {
             width,
             height,
             lines,
+            faces,
         })
     }
 }
@@ -214,7 +226,8 @@ mod win {
     use super::{png_size, Line, OcrError, Page, Rect, Word};
     use windows::core::HSTRING;
     use windows::Globalization::Language;
-    use windows::Graphics::Imaging::BitmapDecoder;
+    use windows::Graphics::Imaging::{BitmapDecoder, BitmapPixelFormat, SoftwareBitmap};
+    use windows::Media::FaceAnalysis::FaceDetector;
     use windows::Media::Ocr::OcrEngine;
     use windows::Storage::Streams::{DataWriter, InMemoryRandomAccessStream};
 
@@ -235,6 +248,25 @@ mod win {
             }
         }
         OcrEngine::TryCreateFromUserProfileLanguages().map_err(|_| OcrError::Unsupported)
+    }
+
+    fn find_faces(bitmap: &SoftwareBitmap) -> windows::core::Result<Vec<Rect>> {
+        if !FaceDetector::IsSupported()? {
+            return Ok(Vec::new());
+        }
+        let gray = SoftwareBitmap::Convert(bitmap, BitmapPixelFormat::Gray8)?;
+        let detector = FaceDetector::CreateAsync()?.get()?;
+        let mut faces = Vec::new();
+        for face in detector.DetectFacesAsync(&gray)?.get()? {
+            let b = face.FaceBox()?;
+            faces.push(Rect {
+                x: f64::from(b.X),
+                y: f64::from(b.Y),
+                w: f64::from(b.Width),
+                h: f64::from(b.Height),
+            });
+        }
+        Ok(faces)
     }
 
     // Runs on a blocking thread, so waiting on the async calls is fine.
@@ -301,10 +333,13 @@ mod win {
                 },
             });
         }
+        // Faces are an extra; a system without the detector still gets its text read.
+        let faces = find_faces(&bitmap).unwrap_or_default();
         Ok(Page {
             width,
             height,
             lines,
+            faces,
         })
     }
 }

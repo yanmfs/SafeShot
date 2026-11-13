@@ -75,3 +75,62 @@ export function makeCard(seed: number, spaced = true): string {
   const all = [...nums, (10 - (sum % 10)) % 10].join("");
   return spaced ? all.replace(/(\d{4})(?=\d)/g, "$1 ") : all;
 }
+
+const mod10 = (body: number[]) => {
+  const sum = [...body].reverse().reduce((acc, d, i) => {
+    const n = d * (i % 2 === 0 ? 2 : 1);
+    return acc + (n > 9 ? n - 9 : n);
+  }, 0);
+  return (10 - (sum % 10)) % 10;
+};
+
+const mod11 = (body: number[]) =>
+  [...body].reverse().reduce((acc, d, i) => acc + d * (2 + (i % 8)), 0) % 11;
+
+// Typed line of a bank slip: three blocks with their own check digit, then the due factor and value.
+export function makeBoleto(seed: number): string {
+  const next = rng(seed);
+  const f1 = digits(next, 9);
+  const f2 = digits(next, 10);
+  const f3 = digits(next, 10);
+  const b1 = [...f1, mod10(f1)].join("");
+  const b2 = [...f2, mod10(f2)].join("");
+  const b3 = [...f3, mod10(f3)].join("");
+  const tail = digits(next, 14).join("");
+  return `${b1.slice(0, 5)}.${b1.slice(5)} ${b2.slice(0, 5)}.${b2.slice(5)} ${b3.slice(0, 5)}.${b3.slice(5)} ${Math.floor(next() * 10)} ${tail}`;
+}
+
+// Utility bill (water, power, taxes): starts with 8, four blocks of eleven digits and a check digit.
+export function makeUtilityBill(seed: number): string {
+  const next = rng(seed);
+  const blocks = [0, 1, 2, 3].map((i) => {
+    const body = i === 0 ? [8, 2, 6, ...digits(next, 8)] : digits(next, 11);
+    return `${body.join("")}-${mod10(body)}`;
+  });
+  return blocks.join(" ");
+}
+
+export function makeNfeKey(seed: number): string {
+  for (let s = seed; ; s += 1000) {
+    const body = digits(rng(s), 43);
+    const rest = mod11(body);
+    const all = [...body, rest < 2 ? 0 : 11 - rest].join("");
+    return all.match(/\d{4}/g)!.join(" ");
+  }
+}
+
+export function makeTracking(seed: number, valid = true): string {
+  const body = digits(rng(seed), 8);
+  const rest = body.reduce((a, d, i) => a + d * [8, 6, 4, 2, 3, 5, 9, 7][i]!, 0) % 11;
+  const dv = rest === 0 ? 5 : rest === 1 ? 0 : 11 - rest;
+  return `QB${body.join("")}${valid ? dv : (dv + 1) % 10}BR`;
+}
+
+export function makeImei(seed: number): string {
+  const body = digits(rng(seed), 14);
+  const sum = [...body].reverse().reduce((acc, d, i) => {
+    const n = i % 2 === 0 ? d * 2 : d;
+    return acc + (n > 9 ? n - 9 : n);
+  }, 0);
+  return [...body, (10 - (sum % 10)) % 10].join("");
+}
