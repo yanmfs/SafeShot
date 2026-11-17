@@ -17,9 +17,17 @@ jobs:
           - platform: windows-latest
             args: ""
             targets: ""
+          - platform: ubuntu-22.04
+            args: ""
+            targets: ""
     runs-on: ${{ matrix.platform }}
     steps:
       - uses: actions/checkout@v4
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev patchelf
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -38,7 +46,7 @@ jobs:
         with:
           tagName: ${{ github.ref_name }}
           releaseName: "SafeShot ${{ github.ref_name }}"
-          releaseBody: "Instalador para macOS (.dmg) e Windows (.exe). Instruções de instalação no README."
+          releaseBody: "Instaladores para macOS (.dmg), Windows (.exe) e Linux (.AppImage e .deb). Versão web, sem instalar: https://yanmfs.github.io/SafeShot/ . Instruções no README."
           releaseDraft: true
           prerelease: false
           args: ${{ matrix.args }}

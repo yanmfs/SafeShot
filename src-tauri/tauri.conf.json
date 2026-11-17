@@ -28,7 +28,7 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["dmg", "nsis", "app"],
+    "targets": ["dmg", "app", "nsis", "deb", "appimage"],
     "category": "Utility",
     "shortDescription": "Hide sensitive data in screenshots.",
     "icon": [
