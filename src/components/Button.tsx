@@ -16,7 +16,10 @@ const variants: Record<Variant, string> = {
 };
 
 export function Button({ variant = "subtle", icon, className = "", ...rest }: Props) {
-  const size = icon ? "size-8 justify-center" : "h-8 gap-1.5 px-3";
+  // Fingers need bigger targets than a mouse pointer.
+  const size = icon
+    ? "size-8 justify-center pointer-coarse:size-10"
+    : "h-8 gap-1.5 px-3 pointer-coarse:h-10 pointer-coarse:px-3.5";
   return (
     <button
       type="button"

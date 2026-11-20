@@ -142,5 +142,7 @@
   "empty.step1": "Bring the screenshot. Several at once is fine.",
   "empty.step2": "Review what was found and adjust by hand.",
   "empty.step3": "Copy and paste straight into the chat or e-mail.",
-  "empty.finds": "Looks for:"
+  "empty.finds": "Looks for:",
+  "tool.peek": "Show the original (hold)",
+  "empty.hintTouch": "Pick a screenshot from your gallery or paste a copied image. It is read right here on your device and never uploaded."
 }

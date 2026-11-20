@@ -12,6 +12,17 @@ const rectProps = (b: Box) => ({ x: b.x, y: b.y, width: b.w, height: b.h });
 
 const barFill = (color: keyof typeof BAR_RGB) => `rgb(${BAR_RGB[color].join(",")})`;
 
+// Below this distance a press is a tap (toggle a word); above it, the picture moves.
+const DRAG_THRESHOLD = 6;
+
+type Point = { x: number; y: number };
+type Gesture =
+  | { kind: "pan"; start: Point; view: Point; moving: boolean }
+  | { kind: "draw"; start: Point }
+  | { kind: "pinch"; distance: number; zoom: number; anchor: Point };
+
+const midpoint = (a: Point, b: Point): Point => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+
 export function Viewer() {
   const t = useT();
   const doc = useDoc((s) => s.doc);
@@ -23,21 +34,17 @@ export function Viewer() {
   const { toggleWordAt, addManual, selectMark } = useDoc.getState();
   const barColor = useApp((s) => s.settings.barColor);
   const redactStyle = useApp((s) => s.settings.redactStyle);
-  const { zoom, x, y, fitting } = useView();
+  const { zoom, x, y, fitting, peek } = useView();
 
   const container = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const preview = useRef<HTMLCanvasElement>(null);
   const [space, setSpace] = useState(false);
-  const [alt, setAlt] = useState(false);
   const [draft, setDraft] = useState<Box | null>(null);
-  const drag = useRef<{
-    kind: "pan" | "draw";
-    px: number;
-    py: number;
-    vx: number;
-    vy: number;
-  } | null>(null);
+  const pointers = useRef(new Map<number, Point>());
+  const gesture = useRef<Gesture | null>(null);
+  // A drag or a pinch ends with a click on whatever is under the finger; that click is not a tap.
+  const ignoreClicksUntil = useRef(0);
 
   useEffect(() => {
     const el = container.current;
@@ -81,6 +88,7 @@ export function Viewer() {
   }, [doc]);
 
   useEffect(() => {
+    const { setPeek } = useView.getState();
     const editable = (e: KeyboardEvent) =>
       e.target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
     const down = (e: KeyboardEvent) => {
@@ -88,15 +96,15 @@ export function Viewer() {
         e.preventDefault();
         setSpace(true);
       }
-      if (e.key === "Alt") setAlt(true);
+      if (e.key === "Alt") setPeek(true);
     };
     const up = (e: KeyboardEvent) => {
       if (e.key === " ") setSpace(false);
-      if (e.key === "Alt") setAlt(false);
+      if (e.key === "Alt") setPeek(false);
     };
     const blur = () => {
       setSpace(false);
-      setAlt(false);
+      setPeek(false);
     };
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
@@ -150,47 +158,99 @@ export function Viewer() {
 
   if (!doc) return null;
 
-  const toImage = (clientX: number, clientY: number) => {
+  const local = (clientX: number, clientY: number): Point => {
     const rect = container.current?.getBoundingClientRect();
-    return {
-      x: (clientX - (rect?.left ?? 0) - x) / zoom,
-      y: (clientY - (rect?.top ?? 0) - y) / zoom,
+    return { x: clientX - (rect?.left ?? 0), y: clientY - (rect?.top ?? 0) };
+  };
+
+  const toImage = (clientX: number, clientY: number): Point => {
+    const p = local(clientX, clientY);
+    return { x: (p.x - x) / zoom, y: (p.y - y) / zoom };
+  };
+
+  const startPinch = () => {
+    const [a, b] = [...pointers.current.values()];
+    if (!a || !b) return;
+    const view = useView.getState();
+    const mid = midpoint(local(a.x, a.y), local(b.x, b.y));
+    gesture.current = {
+      kind: "pinch",
+      distance: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)),
+      zoom: view.zoom,
+      anchor: { x: (mid.x - view.x) / view.zoom, y: (mid.y - view.y) / view.zoom },
     };
+    setDraft(null);
   };
 
   const onPointerDown = (e: React.PointerEvent) => {
-    if (e.button === 1 || (e.button === 0 && space)) {
-      drag.current = { kind: "pan", px: e.clientX, py: e.clientY, vx: x, vy: y };
-    } else if (e.button === 0 && tool === "rect") {
-      const p = toImage(e.clientX, e.clientY);
-      drag.current = { kind: "draw", px: p.x, py: p.y, vx: 0, vy: 0 };
-      setDraft({ x: p.x, y: p.y, w: 0, h: 0 });
-    } else {
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.current.size === 2) {
+      startPinch();
+      container.current?.setPointerCapture(e.pointerId);
       return;
     }
-    container.current?.setPointerCapture(e.pointerId);
+    if (pointers.current.size > 2) return;
+
+    const view = { x, y };
+    if (e.button === 1 || (e.button === 0 && space)) {
+      gesture.current = { kind: "pan", start: { x: e.clientX, y: e.clientY }, view, moving: true };
+      container.current?.setPointerCapture(e.pointerId);
+    } else if (e.button === 0 && tool === "rect") {
+      const p = toImage(e.clientX, e.clientY);
+      gesture.current = { kind: "draw", start: p };
+      setDraft({ x: p.x, y: p.y, w: 0, h: 0 });
+      container.current?.setPointerCapture(e.pointerId);
+    } else if (e.button === 0) {
+      // Not captured yet: a press that never moves must still reach the word under it.
+      gesture.current = { kind: "pan", start: { x: e.clientX, y: e.clientY }, view, moving: false };
+    }
   };
 
   const onPointerMove = (e: React.PointerEvent) => {
-    const d = drag.current;
-    if (!d) return;
-    if (d.kind === "pan") {
-      useView.getState().panTo(d.vx + e.clientX - d.px, d.vy + e.clientY - d.py);
+    if (!pointers.current.has(e.pointerId)) return;
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const g = gesture.current;
+    if (!g) return;
+
+    if (g.kind === "pinch") {
+      const [a, b] = [...pointers.current.values()];
+      if (!a || !b) return;
+      const scale = Math.hypot(a.x - b.x, a.y - b.y) / g.distance;
+      useView
+        .getState()
+        .pinchTo(g.zoom * scale, midpoint(local(a.x, a.y), local(b.x, b.y)), g.anchor);
+    } else if (g.kind === "pan") {
+      const dx = e.clientX - g.start.x;
+      const dy = e.clientY - g.start.y;
+      if (!g.moving) {
+        if (Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+        g.moving = true;
+        container.current?.setPointerCapture(e.pointerId);
+      }
+      useView.getState().panTo(g.view.x + dx, g.view.y + dy);
     } else {
       const p = toImage(e.clientX, e.clientY);
       setDraft({
-        x: Math.min(d.px, p.x),
-        y: Math.min(d.py, p.y),
-        w: Math.abs(p.x - d.px),
-        h: Math.abs(p.y - d.py),
+        x: Math.min(g.start.x, p.x),
+        y: Math.min(g.start.y, p.y),
+        w: Math.abs(p.x - g.start.x),
+        h: Math.abs(p.y - g.start.y),
       });
     }
   };
 
-  const onPointerUp = () => {
-    const d = drag.current;
-    drag.current = null;
-    if (d?.kind === "draw" && draft && draft.w >= 4 && draft.h >= 4) addManual(draft);
+  const onPointerUp = (e: React.PointerEvent) => {
+    pointers.current.delete(e.pointerId);
+    const g = gesture.current;
+    if (g?.kind === "pinch") {
+      // The finger still down does nothing until it is lifted too.
+      if (pointers.current.size === 0) gesture.current = null;
+      ignoreClicksUntil.current = e.timeStamp + 400;
+      return;
+    }
+    gesture.current = null;
+    if (g?.kind === "pan" && g.moving) ignoreClicksUntil.current = e.timeStamp + 400;
+    if (g?.kind === "draw" && draft && draft.w >= 4 && draft.h >= 4) addManual(draft);
     setDraft(null);
   };
 
@@ -209,6 +269,9 @@ export function Viewer() {
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
+      onClickCapture={(e) => {
+        if (e.timeStamp < ignoreClicksUntil.current) e.stopPropagation();
+      }}
     >
       <div
         className={fitting ? "" : "will-change-transform"}
@@ -238,7 +301,7 @@ export function Viewer() {
             width: doc.width,
             height: doc.height,
             pointerEvents: "none",
-            opacity: alt ? 0 : 1,
+            opacity: peek ? 0 : 1,
           }}
         />
         <svg
@@ -270,7 +333,7 @@ export function Viewer() {
                   {...rectProps(b)}
                   rx={2}
                   pointerEvents="none"
-                  fill={hidden && !alt ? fill : "none"}
+                  fill={hidden && !peek ? fill : "none"}
                   stroke={CATEGORY_COLOR[d.category]}
                   strokeWidth={2}
                   strokeDasharray={d.confidence === "medium" || !hidden ? "6 4" : undefined}
@@ -286,7 +349,7 @@ export function Viewer() {
               key={m.id}
               {...rectProps(m.box)}
               rx={2}
-              fill={alt ? "none" : fill}
+              fill={peek ? "none" : fill}
               stroke={selected === m.id ? "#f5b700" : "#6e56cf"}
               strokeWidth={selected === m.id ? 3 : 2}
               vectorEffect="non-scaling-stroke"

@@ -142,5 +142,7 @@
   "empty.step1": "Traga o print. Pode ser vários de uma vez.",
   "empty.step2": "Revise o que foi achado e ajuste à mão.",
   "empty.step3": "Copie e cole direto no chat ou no e-mail.",
-  "empty.finds": "Procura:"
+  "empty.finds": "Procura:",
+  "tool.peek": "Ver o original (segure)",
+  "empty.hintTouch": "Escolha um print da galeria ou cole uma imagem copiada. A imagem é lida aqui no aparelho e não é enviada para lugar nenhum."
 }

@@ -11,10 +11,15 @@ interface ViewState {
   fitting: boolean;
   width: number;
   height: number;
+  // Shows the original picture while held (Alt, or the eye button on touch screens).
+  peek: boolean;
+  setPeek: (peek: boolean) => void;
   setContainer: (width: number, height: number) => void;
   fit: (imageW: number, imageH: number) => void;
   zoomTo: (zoom: number, anchor?: { x: number; y: number }) => void;
   panTo: (x: number, y: number) => void;
+  // Keeps the image point `anchor` under the screen point `at`, for two-finger zoom.
+  pinchTo: (zoom: number, at: { x: number; y: number }, anchor: { x: number; y: number }) => void;
 }
 
 export const useView = create<ViewState>((set, get) => ({
@@ -24,7 +29,9 @@ export const useView = create<ViewState>((set, get) => ({
   fitting: true,
   width: 0,
   height: 0,
+  peek: false,
 
+  setPeek: (peek) => set({ peek }),
   setContainer: (width, height) => set({ width, height }),
 
   fit: (imageW, imageH) => {
@@ -45,4 +52,9 @@ export const useView = create<ViewState>((set, get) => ({
   },
 
   panTo: (x, y) => set({ x, y, fitting: false }),
+
+  pinchTo: (target, at, anchor) => {
+    const zoom = clamp(target);
+    set({ zoom, x: at.x - anchor.x * zoom, y: at.y - anchor.y * zoom, fitting: false });
+  },
 }));

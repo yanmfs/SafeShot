@@ -128,6 +128,11 @@ body,
   height: 100%;
 }
 
+/* Phones change the visible height as their address bar slides; follow it. */
+#root {
+  height: 100dvh;
+}
+
 body {
   margin: 0;
   background: var(--bg);
@@ -204,4 +209,10 @@ input {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* The alert window is transparent around its card. */
+html.alert-window,
+html.alert-window body {
+  background: transparent;
 }

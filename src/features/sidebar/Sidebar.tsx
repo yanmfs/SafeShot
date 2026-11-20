@@ -1,32 +1,11 @@
-import * as Switch from "@radix-ui/react-switch";
 import { TriangleAlert, X } from "lucide-react";
 import { useId } from "react";
 import { Button } from "../../components/Button";
+import { Switch } from "../../components/Switch";
 import { CATEGORIES, type Category, type Detection } from "../../core/detect";
 import { useT } from "../../store";
 import { CATEGORY_COLOR } from "../categories";
 import { useDoc } from "../doc/store";
-
-function Check({
-  label,
-  checked,
-  onChange,
-}: {
-  label: string;
-  checked: boolean;
-  onChange: (c: boolean) => void;
-}) {
-  return (
-    <Switch.Root
-      aria-label={label}
-      checked={checked}
-      onCheckedChange={onChange}
-      className="relative h-5 w-9 shrink-0 rounded-full border border-border bg-surface-2 transition-colors duration-150 data-[state=checked]:border-accent data-[state=checked]:bg-accent"
-    >
-      <Switch.Thumb className="block size-3.5 translate-x-[3px] rounded-full bg-muted transition-transform duration-150 data-[state=checked]:translate-x-[18px] data-[state=checked]:bg-accent-contrast" />
-    </Switch.Root>
-  );
-}
 
 function Group({ category, items }: { category: Category; items: Detection[] }) {
   const t = useT();
@@ -49,7 +28,7 @@ function Group({ category, items }: { category: Category; items: Detection[] }) 
           <span className="text-xs font-normal text-muted">{items.length}</span>
         </h3>
         {items.length > 1 && (
-          <Check
+          <Switch
             label={t("sidebar.hideCategory", { category: label })}
             checked={allHidden}
             onChange={(hidden) => toggleCategory(category, hidden)}
@@ -58,8 +37,15 @@ function Group({ category, items }: { category: Category; items: Detection[] }) 
       </div>
       <ul className="flex flex-col">
         {items.map((d) => (
-          <li key={d.id} className="flex min-h-9 items-center justify-between gap-3">
-            <span className="flex min-w-0 flex-col">
+          <li
+            key={d.id}
+            className="flex min-h-9 items-center justify-between gap-3 pointer-coarse:min-h-11"
+          >
+            {/* The whole row toggles, which matters on touch screens where the switch is small. */}
+            <label
+              htmlFor={`${id}-${d.id}`}
+              className="flex min-w-0 flex-1 cursor-pointer flex-col"
+            >
               <span className="truncate font-mono text-[13px]">{d.preview}</span>
               {d.category === "qr" && (
                 <span className="flex items-start gap-1 text-xs text-muted">
@@ -73,8 +59,9 @@ function Group({ category, items }: { category: Category; items: Detection[] }) 
                   {t("sidebar.reviewTag")}
                 </span>
               )}
-            </span>
-            <Check
+            </label>
+            <Switch
+              id={`${id}-${d.id}`}
               label={t("sidebar.hide", { value: d.preview })}
               checked={!off.includes(d.id)}
               onChange={() => toggleDetection(d.id)}
@@ -104,7 +91,7 @@ export function Sidebar() {
   return (
     <aside
       aria-label={t("sidebar.title")}
-      className="flex w-80 shrink-0 flex-col overflow-y-auto border-l border-border bg-surface px-4 py-3"
+      className="flex max-h-[40%] w-full shrink-0 flex-col overflow-y-auto border-t border-border bg-surface px-4 py-3 md:max-h-none md:w-80 md:border-l md:border-t-0"
     >
       <div className="flex items-baseline justify-between">
         <h2 className="text-xs font-semibold uppercase tracking-wide text-muted">

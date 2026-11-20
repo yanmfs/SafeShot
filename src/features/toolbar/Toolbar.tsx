@@ -1,4 +1,4 @@
-import { Maximize, MousePointer2, Redo2, Square, Undo2, ZoomIn, ZoomOut } from "lucide-react";
+import { Eye, Maximize, MousePointer2, Redo2, Square, Undo2, ZoomIn, ZoomOut } from "lucide-react";
 import { Button } from "../../components/Button";
 import { Tooltip } from "../../components/Tooltip";
 import { modKeyLabel } from "../../core/os";
@@ -34,10 +34,12 @@ export function Toolbar() {
   const update = useApp((s) => s.update);
   const setDialog = useApp((s) => s.setDialog);
   const { setTool, undo, redo } = useDoc.getState();
+  const peek = useView((s) => s.peek);
   const view = useView.getState();
+  const hold = (on: boolean) => () => view.setPeek(on);
 
   return (
-    <div className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-border bg-surface px-3">
+    <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-border bg-surface px-3 py-1.5 md:h-12 md:flex-nowrap md:py-0">
       <div className="flex items-center gap-1">
         <Tooltip label={t("tool.select")} hint="V">
           <Button
@@ -84,38 +86,60 @@ export function Toolbar() {
             <Redo2 className="size-4" aria-hidden />
           </Button>
         </Tooltip>
+        <Tooltip label={t("tool.peek")} hint="Alt">
+          <Button
+            variant={peek ? "subtle" : "ghost"}
+            icon
+            aria-label={t("tool.peek")}
+            aria-pressed={peek}
+            className="touch-none"
+            onPointerDown={hold(true)}
+            onPointerUp={hold(false)}
+            onPointerLeave={hold(false)}
+            onPointerCancel={hold(false)}
+            onKeyDown={(e) => {
+              if (e.key === " " || e.key === "Enter") view.setPeek(true);
+            }}
+            onKeyUp={hold(false)}
+            onContextMenu={(e) => e.preventDefault()}
+          >
+            <Eye className="size-4" aria-hidden />
+          </Button>
+        </Tooltip>
       </div>
 
       <div className="flex items-center gap-1">
-        <Tooltip label={t("tool.zoomOut")}>
-          <Button
-            variant="ghost"
-            icon
-            aria-label={t("tool.zoomOut")}
-            onClick={() => view.zoomTo(zoom / 1.25)}
-          >
-            <ZoomOut className="size-4" aria-hidden />
-          </Button>
-        </Tooltip>
-        <Tooltip label={t("tool.actual")} hint={`${mod}+1`}>
-          <button
-            type="button"
-            className="h-8 min-w-14 rounded-control px-2 text-sm tabular-nums text-muted hover:bg-surface-2"
-            onClick={() => view.zoomTo(1)}
-          >
-            {Math.round(zoom * 100)}%
-          </button>
-        </Tooltip>
-        <Tooltip label={t("tool.zoomIn")}>
-          <Button
-            variant="ghost"
-            icon
-            aria-label={t("tool.zoomIn")}
-            onClick={() => view.zoomTo(zoom * 1.25)}
-          >
-            <ZoomIn className="size-4" aria-hidden />
-          </Button>
-        </Tooltip>
+        <span className="hidden items-center gap-1 sm:flex">
+          <Tooltip label={t("tool.zoomOut")}>
+            <Button
+              variant="ghost"
+              icon
+              aria-label={t("tool.zoomOut")}
+              onClick={() => view.zoomTo(zoom / 1.25)}
+            >
+              <ZoomOut className="size-4" aria-hidden />
+            </Button>
+          </Tooltip>
+          <Tooltip label={t("tool.actual")} hint={`${mod}+1`}>
+            <button
+              type="button"
+              className="h-8 min-w-14 rounded-control px-2 text-sm tabular-nums text-muted hover:bg-surface-2"
+              onClick={() => view.zoomTo(1)}
+            >
+              {Math.round(zoom * 100)}%
+            </button>
+          </Tooltip>
+          <Tooltip label={t("tool.zoomIn")}>
+            <Button
+              variant="ghost"
+              icon
+              aria-label={t("tool.zoomIn")}
+              onClick={() => view.zoomTo(zoom * 1.25)}
+            >
+              <ZoomIn className="size-4" aria-hidden />
+            </Button>
+          </Tooltip>
+        </span>
         <Tooltip label={t("tool.fit")} hint={`${mod}+0`}>
           <Button
             variant="ghost"
@@ -141,7 +165,7 @@ export function Toolbar() {
                 role="radio"
                 aria-checked={redactStyle === option.id}
                 onClick={() => update({ redactStyle: option.id })}
-                className={`h-7 rounded-[5px] px-2.5 text-[13px] font-medium transition-colors ${redactStyle === option.id ? "bg-surface text-text shadow-[0_1px_2px_rgb(0_0_0/0.12)]" : "text-muted hover:text-text"}`}
+                className={`h-7 rounded-[5px] px-2.5 text-[13px] font-medium transition-colors pointer-coarse:h-9 pointer-coarse:px-3 ${redactStyle === option.id ? "bg-surface text-text shadow-[0_1px_2px_rgb(0_0_0/0.12)]" : "text-muted hover:text-text"}`}
               >
                 {t(option.label)}
               </button>
@@ -156,7 +180,7 @@ export function Toolbar() {
                 aria-pressed={barColor === color}
                 aria-label={t(`bar.${color}`)}
                 onClick={() => update({ barColor: color })}
-                className={`flex size-8 items-center justify-center rounded-control ${barColor === color ? "bg-surface-2" : "hover:bg-surface-2"}`}
+                className={`flex size-8 items-center justify-center rounded-control pointer-coarse:size-10 ${barColor === color ? "bg-surface-2" : "hover:bg-surface-2"}`}
               >
                 <span
                   className="size-4 rounded-sm border border-border"
