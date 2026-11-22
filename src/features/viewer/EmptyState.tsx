@@ -1,9 +1,12 @@
-import { ClipboardPaste, FolderOpen } from "lucide-react";
+import { ClipboardPaste, ExternalLink, FolderOpen } from "lucide-react";
 import { Button } from "../../components/Button";
 import { modKeyLabel } from "../../core/os";
-import { platform } from "../../platform";
+import { isTauri, platform } from "../../platform";
 import { useT } from "../../store";
 import { openFromDialog, pasteFromClipboard } from "../doc/actions";
+import { touchFirst } from "../install";
+
+const RELEASES_URL = "https://github.com/yanmfs/SafeShot/releases/latest";
 
 const FINDS = ["cpf", "cnpj", "phone", "email", "pix", "card", "plate", "cep", "qr"] as const;
 
@@ -41,16 +44,18 @@ export function EmptyState() {
   const t = useT();
   const paste = `${modKeyLabel(platform.os)}+V`;
   return (
-    <div className="flex flex-1 items-center justify-center overflow-y-auto p-8">
+    <div className="flex flex-1 items-center justify-center overflow-y-auto p-5 sm:p-8">
       <div className="flex w-full max-w-lg flex-col items-center gap-5 text-center">
         <Sketch />
         <div>
           <h2 className="font-display text-[26px] font-semibold leading-tight tracking-tight">
             {t("empty.headline")}
           </h2>
-          <p className="mx-auto mt-2 max-w-md text-sm text-muted">{t("empty.hint", { paste })}</p>
+          <p className="mx-auto mt-2 max-w-md text-sm text-muted">
+            {touchFirst ? t("empty.hintTouch") : t("empty.hint", { paste })}
+          </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap justify-center gap-2">
           <Button variant="primary" onClick={() => void openFromDialog()}>
             <FolderOpen className="size-4" aria-hidden />
             {t("empty.open")}
@@ -60,7 +65,7 @@ export function EmptyState() {
             {t("empty.paste")}
           </Button>
         </div>
-        <ol className="grid w-full grid-cols-3 gap-3 border-t border-border pt-5 text-left text-xs">
+        <ol className="grid w-full grid-cols-1 gap-3 border-t border-border pt-5 text-left text-xs sm:grid-cols-3">
           {(["empty.step1", "empty.step2", "empty.step3"] as const).map((key, i) => (
             <li key={key} className="flex gap-2">
               <span className="font-mono text-[11px] font-medium text-accent-text">0{i + 1}</span>
@@ -79,6 +84,19 @@ export function EmptyState() {
             </span>
           ))}
         </p>
+        {!isTauri && (
+          <p className="text-xs text-muted">
+            {t("web.notice")}{" "}
+            <button
+              type="button"
+              onClick={() => void platform.openUrl(RELEASES_URL)}
+              className="inline-flex items-center gap-1 text-accent-text underline-offset-2 hover:underline"
+            >
+              {t("web.desktop")}
+              <ExternalLink className="size-3" aria-hidden />
+            </button>
+          </p>
+        )}
       </div>
     </div>
   );

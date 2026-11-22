@@ -59,6 +59,7 @@ export const tauri: Platform = {
     });
     return Array.isArray(paths) ? Promise.all(paths.map(readFromDisk)) : [];
   },
+  takeSharedImages: () => Promise.resolve([]),
   readClipboardImage: async () => {
     try {
       const image = await readImage();

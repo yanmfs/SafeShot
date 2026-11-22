@@ -1,20 +1,33 @@
-import { ClipboardPaste, FilePlus2, FolderOpen, Info, Settings } from "lucide-react";
+import {
+  ClipboardPaste,
+  Copy,
+  Download,
+  FilePlus2,
+  FolderOpen,
+  Info,
+  MonitorDown,
+  Settings,
+  Share2,
+  SkipForward,
+} from "lucide-react";
 import { useEffect } from "react";
 import { Button } from "./components/Button";
 import { Logo } from "./components/Logo";
 import { Toaster } from "./components/Toaster";
 import { Tooltip, TooltipProvider } from "./components/Tooltip";
-import { Copy, Download, SkipForward } from "lucide-react";
 import { modKeyLabel } from "./core/os";
 import { place } from "./core/queue";
 import {
   copyResult,
   openFromDialog,
+  openShared,
   pasteFromClipboard,
   runShortcut,
   saveResult,
+  shareResult,
 } from "./features/doc/actions";
 import { useDoc } from "./features/doc/store";
+import { install, touchFirst, useInstall } from "./features/install";
 import { AboutDialog } from "./features/settings/AboutDialog";
 import { SettingsDialog } from "./features/settings/SettingsDialog";
 import { WhyDialog } from "./features/settings/WhyDialog";
@@ -73,6 +86,7 @@ async function setUpMenu() {
 async function start() {
   await useApp.getState().hydrate();
   await setUpMenu();
+  await openShared();
   if (!platform.hasGlobalShortcut) return;
   const { shortcut } = useApp.getState().settings;
   await platform
@@ -81,6 +95,8 @@ async function start() {
       useApp.getState().setShortcutError(shortcut);
     });
 }
+
+const HEADER_BUTTON = "text-[#c9d1d9] hover:bg-white/10 hover:text-white";
 
 export default function App() {
   const t = useT();
@@ -95,6 +111,7 @@ export default function App() {
   const openFailed = useDoc((s) => s.openFailed);
   const hasDoc = useDoc((s) => s.doc !== null);
   const reset = useDoc((s) => s.reset);
+  const canInstall = useInstall((s) => s.prompt !== null);
   const { dragging } = useIntake();
   useShortcuts();
 
@@ -112,41 +129,57 @@ export default function App() {
   if (!ready) return null;
   const mod = modKeyLabel(platform.os);
   const busy = status === "reading" || status === "decoding";
+  const canShare = Boolean(platform.shareImage);
+  // On a phone the share sheet is the way out; copy and save shrink to icons next to it.
+  const shareFirst = canShare && touchFirst;
 
   return (
     <TooltipProvider>
       <div className="flex h-full flex-col">
-        <header className="flex h-12 shrink-0 items-center justify-between bg-[#111316] px-4 text-[#eceff1]">
+        <header className="flex h-12 shrink-0 items-center justify-between bg-[#111316] pl-4 pr-2 text-[#eceff1] sm:pr-4">
           <div className="flex items-center gap-2.5">
             <Logo />
             <span className="font-display text-[17px] font-semibold tracking-tight">SafeShot</span>
           </div>
           <div className="flex items-center gap-1 text-[#eceff1]">
+            {canInstall && (
+              <Button
+                variant="ghost"
+                aria-label={t("header.install")}
+                className={HEADER_BUTTON}
+                onClick={() => void install()}
+              >
+                <MonitorDown className="size-4" aria-hidden />
+                <span className="hidden sm:inline">{t("header.install")}</span>
+              </Button>
+            )}
             <Tooltip label={t("header.open")} hint={`${mod}+O`}>
               <Button
                 variant="ghost"
-                className="text-[#c9d1d9] hover:bg-white/10 hover:text-white"
+                aria-label={t("header.open")}
+                className={HEADER_BUTTON}
                 onClick={() => void openFromDialog()}
               >
                 <FolderOpen className="size-4" aria-hidden />
-                {t("header.open")}
+                <span className="hidden sm:inline">{t("header.open")}</span>
               </Button>
             </Tooltip>
             <Tooltip label={t("header.paste")} hint={`${mod}+V`}>
               <Button
                 variant="ghost"
-                className="text-[#c9d1d9] hover:bg-white/10 hover:text-white"
+                aria-label={t("header.paste")}
+                className={HEADER_BUTTON}
                 onClick={() => void pasteFromClipboard()}
               >
                 <ClipboardPaste className="size-4" aria-hidden />
-                {t("header.paste")}
+                <span className="hidden sm:inline">{t("header.paste")}</span>
               </Button>
             </Tooltip>
             <Button
               variant="ghost"
               icon
               aria-label={t("header.about")}
-              className="text-[#c9d1d9] hover:bg-white/10 hover:text-white"
+              className={HEADER_BUTTON}
               onClick={() => setDialog("aboutOpen", true)}
             >
               <Info className="size-4" aria-hidden />
@@ -155,7 +188,7 @@ export default function App() {
               variant="ghost"
               icon
               aria-label={t("header.settings")}
-              className="text-[#c9d1d9] hover:bg-white/10 hover:text-white"
+              className={HEADER_BUTTON}
               onClick={() => setDialog("settingsOpen", true)}
             >
               <Settings className="size-4" aria-hidden />
@@ -166,8 +199,8 @@ export default function App() {
         {hasDoc ? (
           <>
             <Toolbar />
-            <div className="flex min-h-0 flex-1">
-              <div className="relative flex min-w-0 flex-1 flex-col">
+            <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+              <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
                 <Viewer />
                 {busy && (
                   <div
@@ -196,7 +229,7 @@ export default function App() {
                 {ocrFailed && (
                   <p
                     role="alert"
-                    className="absolute left-1/2 top-4 z-20 -translate-x-1/2 rounded-control bg-surface px-3 py-2 text-sm text-danger shadow-lg"
+                    className="absolute left-1/2 top-4 z-20 w-max max-w-[calc(100%-32px)] -translate-x-1/2 rounded-control bg-surface px-3 py-2 text-sm text-danger shadow-lg"
                   >
                     {t("ocr.failed")}
                   </p>
@@ -209,7 +242,7 @@ export default function App() {
           <EmptyState />
         )}
 
-        <footer className="flex h-14 shrink-0 items-center justify-between gap-3 border-t border-border bg-surface px-4">
+        <footer className="flex shrink-0 flex-col gap-2 border-t border-border bg-surface px-4 py-2 md:h-14 md:flex-row md:items-center md:justify-between md:gap-3 md:py-0">
           <p className="text-xs text-muted">
             {queue && (
               <span className="mr-2 font-medium text-text">
@@ -219,10 +252,10 @@ export default function App() {
             {t("notice.review")}
           </p>
           {hasDoc && (
-            <div className="flex items-center gap-2">
-              <Button variant="ghost" onClick={reset}>
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <Button variant="ghost" aria-label={t("action.new")} onClick={reset}>
                 <FilePlus2 className="size-4" aria-hidden />
-                {t("action.new")}
+                <span className="hidden sm:inline">{t("action.new")}</span>
               </Button>
               {queue && queue.pending.length > 0 && (
                 <Button disabled={busy} onClick={() => void useDoc.getState().nextInQueue()}>
@@ -231,17 +264,40 @@ export default function App() {
                 </Button>
               )}
               <Tooltip label={t("action.save")} hint={`${mod}+S`}>
-                <Button disabled={busy} onClick={() => void saveResult()}>
+                <Button
+                  disabled={busy}
+                  icon={shareFirst}
+                  aria-label={t("action.save")}
+                  onClick={() => void saveResult()}
+                >
                   <Download className="size-4" aria-hidden />
-                  {t("action.save")}
+                  {!shareFirst && t("action.save")}
                 </Button>
               </Tooltip>
               <Tooltip label={t("action.copy")} hint={`${mod}+C`}>
-                <Button variant="primary" disabled={busy} onClick={() => void copyResult()}>
+                <Button
+                  variant={shareFirst ? "subtle" : "primary"}
+                  disabled={busy}
+                  icon={shareFirst}
+                  aria-label={t("action.copy")}
+                  onClick={() => void copyResult()}
+                >
                   <Copy className="size-4" aria-hidden />
-                  {t("action.copy")}
+                  {!shareFirst && t("action.copy")}
                 </Button>
               </Tooltip>
+              {canShare && (
+                <Tooltip label={t("action.shareHint")}>
+                  <Button
+                    variant={shareFirst ? "primary" : "subtle"}
+                    disabled={busy}
+                    onClick={() => void shareResult()}
+                  >
+                    <Share2 className="size-4" aria-hidden />
+                    {t("action.share")}
+                  </Button>
+                </Tooltip>
+              )}
             </div>
           )}
         </footer>

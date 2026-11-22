@@ -3,6 +3,8 @@ import type { LoadedImage, Platform } from "./types";
 
 const KEY = "safeshot:settings";
 const IMAGE_TYPES = /^image\/(png|jpeg|webp|bmp|gif)$/;
+// Written by web/sw.js when another app shares images with the installed web app.
+const SHARED_CACHE = "safeshot-shared";
 
 function osFromQuery(): Os | null {
   const value = new URLSearchParams(window.location.search).get("os");
@@ -13,7 +15,35 @@ async function fromFile(file: File): Promise<LoadedImage> {
   return { bytes: new Uint8Array(await file.arrayBuffer()), name: file.name || "image.png" };
 }
 
-// Used by the browser demo, the screenshots and the UI tests.
+const asFile = (bytes: Uint8Array, name: string) =>
+  new File([bytes as BlobPart], name, {
+    type: /\.jpe?g$/i.test(name) ? "image/jpeg" : "image/png",
+  });
+
+const canShareFiles =
+  typeof navigator.canShare === "function" &&
+  navigator.canShare({ files: [asFile(new Uint8Array(), "image.png")] });
+
+async function takeSharedImages(): Promise<LoadedImage[]> {
+  const url = new URL(window.location.href);
+  if (!url.searchParams.has("shared") || !("caches" in window)) return [];
+  url.searchParams.delete("shared");
+  window.history.replaceState(null, "", url);
+  const cache = await caches.open(SHARED_CACHE);
+  const keys = await cache.keys();
+  const images: LoadedImage[] = [];
+  for (const key of [...keys].sort((a, b) => a.url.localeCompare(b.url, "en", { numeric: true }))) {
+    const response = await cache.match(key);
+    if (!response) continue;
+    const name = decodeURIComponent(response.headers.get("x-name") ?? "") || "image.png";
+    images.push({ bytes: new Uint8Array(await response.arrayBuffer()), name });
+  }
+  // The pictures only wait in the browser until the page picks them up.
+  await Promise.all(keys.map((key) => cache.delete(key)));
+  return images;
+}
+
+// The web version (GitHub Pages), the screenshots and the UI tests.
 export const web: Platform = {
   os: osFromQuery() ?? detectOs(navigator.userAgent),
   systemLocale: navigator.language,
@@ -28,11 +58,19 @@ export const web: Platform = {
       const input = document.createElement("input");
       input.type = "file";
       input.multiple = true;
+      // Listing the types makes iPhones hand over HEIC photos as JPEG.
       input.accept = "image/png,image/jpeg,image/webp,image/bmp,image/gif";
-      input.onchange = () => resolve(Promise.all([...(input.files ?? [])].map(fromFile)));
-      input.oncancel = () => resolve([]);
+      input.hidden = true;
+      const done = (images: Promise<LoadedImage[]> | LoadedImage[]) => {
+        input.remove();
+        resolve(images);
+      };
+      input.onchange = () => done(Promise.all([...(input.files ?? [])].map(fromFile)));
+      input.oncancel = () => done([]);
+      document.body.append(input);
       input.click();
     }),
+  takeSharedImages,
   readClipboardImage: async () => {
     const items = await navigator.clipboard.read();
     for (const item of items) {
@@ -47,9 +85,19 @@ export const web: Platform = {
     navigator.clipboard.write([
       new ClipboardItem({ "image/png": new Blob([png as BlobPart], { type: "image/png" }) }),
     ]),
+  shareImage: canShareFiles
+    ? async (bytes, name) => {
+        try {
+          await navigator.share({ files: [asFile(bytes, name)] });
+          return true;
+        } catch (error) {
+          if (error instanceof DOMException && error.name === "AbortError") return false;
+          throw error;
+        }
+      }
+    : undefined,
   saveImage: (bytes, suggestedName) => {
-    const type = /\.jpe?g$/i.test(suggestedName) ? "image/jpeg" : "image/png";
-    const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type }));
+    const url = URL.createObjectURL(asFile(bytes, suggestedName));
     const link = document.createElement("a");
     link.href = url;
     link.download = suggestedName;

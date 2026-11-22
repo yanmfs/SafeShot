@@ -1,5 +1,12 @@
 import { create } from "zustand";
-import { detect, type Box, type Category, type Detection, type OcrPage } from "../../core/detect";
+import {
+  detect,
+  faceDetections,
+  type Box,
+  type Category,
+  type Detection,
+  type OcrPage,
+} from "../../core/detect";
 import { advance, startQueue, type Queue } from "../../core/queue";
 import type { Mark as RedactMark } from "../../core/redact";
 import { getOcrEngine } from "../../ocr/engine";
@@ -30,7 +37,7 @@ export interface Doc {
 export type Tool = "select" | "rect";
 type Status = "empty" | "decoding" | "reading" | "ready";
 
-const emptyEdit: Edit = { off: [], words: [], manual: [] };
+export const emptyEdit: Edit = { off: [], words: [], manual: [] };
 const HISTORY_LIMIT = 100;
 
 interface DocState {
@@ -48,7 +55,8 @@ interface DocState {
   tool: Tool;
   selectedMark: string | null;
   queue: Queue<LoadedImage> | null;
-  open: (image: LoadedImage, keepQueue?: boolean) => Promise<void>;
+  // `read` skips the reading when it was already done, by the screenshot watch.
+  open: (image: LoadedImage, keepQueue?: boolean, read?: Reading) => Promise<void>;
   openMany: (images: LoadedImage[]) => Promise<void>;
   nextInQueue: () => Promise<void>;
   reset: () => void;
@@ -64,9 +72,14 @@ interface DocState {
   redo: () => void;
 }
 
+export interface Reading {
+  page: OcrPage;
+  codes: Box[];
+}
+
 let wasmReady: Promise<unknown> | undefined;
 
-async function readCodes(image: ReturnType<typeof bitmapToRgba>): Promise<Box[]> {
+export async function readCodes(image: ReturnType<typeof bitmapToRgba>): Promise<Box[]> {
   try {
     await (wasmReady ??= loadBundledWasm());
     return await findCodes(image);
@@ -75,9 +88,10 @@ async function readCodes(image: ReturnType<typeof bitmapToRgba>): Promise<Box[]>
   }
 }
 
-const merge = (page: OcrPage, codes: Box[]): Detection[] => [
+export const merge = (page: OcrPage, codes: Box[]): Detection[] => [
   ...detect(page, { terms: useApp.getState().settings.terms }),
   ...codeDetections(codes, tNow("cat.qr")),
+  ...faceDetections(page, tNow("cat.face")),
 ];
 
 const contains = (box: Box, p: { x: number; y: number }) =>
@@ -118,7 +132,7 @@ export const useDoc = create<DocState>((set, get) => {
       await get().open(step.next, true);
     },
 
-    open: async (image, keepQueue = false) => {
+    open: async (image, keepQueue = false, read) => {
       if (!keepQueue) set({ queue: null });
       get().doc?.bitmap.close();
       set({ status: "decoding", progress: 0, ocrFailed: false, openFailed: false });
@@ -146,6 +160,15 @@ export const useDoc = create<DocState>((set, get) => {
         selectedMark: null,
         status: "reading",
       });
+      if (read) {
+        set({
+          page: read.page,
+          codes: read.codes,
+          detections: merge(read.page, read.codes),
+          status: "ready",
+        });
+        return;
+      }
       const rgba = bitmapToRgba(bitmap);
       // A code is found from pixels, so it still works when the text reading fails.
       const codes = await readCodes(rgba);
@@ -238,6 +261,12 @@ export const useDoc = create<DocState>((set, get) => {
     },
   };
 });
+
+// How many things the exported image hides: each piece of data found plus each hand-made mark.
+export function hiddenCount(detections: Detection[], edit: Edit): number {
+  const off = new Set(edit.off);
+  return detections.filter((d) => !off.has(d.id)).length + edit.words.length + edit.manual.length;
+}
 
 // What gets hidden, with the name of the data for labelled bars. Hand-drawn areas have no name.
 export function activeMarks(

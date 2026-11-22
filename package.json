@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "build:web": "node scripts/copy-ocr-assets.mjs && tsc && vite build --mode web --outDir dist-web",
+    "preview:web": "vite preview --mode web --outDir dist-web",
     "tauri": "tauri",
     "test": "vitest run",
     "typecheck": "tsc",
@@ -72,7 +74,8 @@
     "ocr",
     "brazil",
     "tauri",
-    "desktop"
+    "desktop",
+    "pwa"
   ],
   "packageManager": "pnpm@12.18.0"
 }

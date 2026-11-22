@@ -48,8 +48,13 @@ export interface Platform {
   setMenuLabels(labels: MenuLabels): Promise<void>;
   onMenuAction(handler: (action: MenuAction) => void): Promise<Unlisten>;
   pickImages(): Promise<LoadedImage[]>;
+  // Images another app sent through its share menu to the installed web app.
+  takeSharedImages(): Promise<LoadedImage[]>;
   readClipboardImage(): Promise<LoadedImage | null>;
   copyImage(png: Uint8Array): Promise<void>;
+  // Opens the share sheet of the system with the finished image. Only where the browser can share
+  // files; resolves false when the person closes the sheet without sending.
+  shareImage?: (bytes: Uint8Array, name: string) => Promise<boolean>;
   // Resolves false when the person cancels the dialog.
   // The extension of `suggestedName` (png or jpg) says which format `bytes` hold.
   saveImage(bytes: Uint8Array, suggestedName: string, originalPath?: string): Promise<boolean>;
