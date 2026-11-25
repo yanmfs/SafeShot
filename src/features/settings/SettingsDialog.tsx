@@ -1,6 +1,7 @@
 import { Dialog } from "../../components/Dialog";
 import { platform } from "../../platform";
 import { Select } from "../../components/Select";
+import { Switch } from "../../components/Switch";
 import type { LangSetting } from "../../i18n";
 import type { ExportFormat, Settings, ThemeSetting } from "../../settings";
 import { useApp, useT } from "../../store";
@@ -20,6 +21,29 @@ export function SettingsDialog() {
       onOpenChange={(o) => setDialog("settingsOpen", o)}
       title={t("settings.title")}
     >
+      {platform.background && (
+        <div className="mb-4 flex flex-col gap-2.5 rounded-control border border-border p-3">
+          <label htmlFor="watch" className="flex items-center justify-between gap-3 text-sm">
+            {t("settings.watch")}
+            <Switch
+              id="watch"
+              label={t("settings.watch")}
+              checked={settings.watch}
+              onChange={(watch) => update({ watch })}
+            />
+          </label>
+          <p className="-mt-1 text-xs text-muted">{t("settings.watchHelp")}</p>
+          <label htmlFor="login" className="flex items-center justify-between gap-3 text-sm">
+            {t("settings.launchAtLogin")}
+            <Switch
+              id="login"
+              label={t("settings.launchAtLogin")}
+              checked={settings.launchAtLogin}
+              onChange={(launchAtLogin) => update({ launchAtLogin })}
+            />
+          </label>
+        </div>
+      )}
       <div className="mb-4 flex flex-col gap-1.5">
         <label htmlFor="terms" className="text-sm">
           {t("settings.terms")}

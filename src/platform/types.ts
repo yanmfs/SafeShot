@@ -34,6 +34,32 @@ export interface DropHandlers {
   failed: () => void;
 }
 
+export type AlertAction = "cover" | "review" | "dismiss";
+export type TrayAction = "paste" | "watch";
+
+export interface TrayLabels {
+  open: string;
+  paste: string;
+  watch: string;
+  quit: string;
+}
+
+// The installed app keeps running in the menu bar (or the tray) and looks at each new screenshot.
+export interface Background {
+  watch(enabled: boolean): Promise<void>;
+  onScreenshot(handler: (image: LoadedImage) => void): Promise<Unlisten>;
+  showAlert(data: string): Promise<void>;
+  closeAlert(): Promise<void>;
+  onAlertAction(handler: (action: AlertAction) => void): Promise<Unlisten>;
+  sendAlertAction(action: AlertAction): Promise<void>;
+  onAlertUpdate(handler: (data: string) => void): Promise<Unlisten>;
+  onHidden(handler: () => void): Promise<Unlisten>;
+  setTray(labels: TrayLabels, watching: boolean): Promise<void>;
+  onTrayAction(handler: (action: TrayAction) => void): Promise<Unlisten>;
+  setKeepRunning(enabled: boolean): Promise<void>;
+  setLaunchAtLogin(enabled: boolean): Promise<void>;
+}
+
 export interface Platform {
   os: Os;
   systemLocale: string;
@@ -62,6 +88,7 @@ export interface Platform {
   loadSettings(): Promise<unknown>;
   saveSettings(settings: Settings): Promise<void>;
   openUrl(url: string): Promise<void>;
+  background?: Background;
 }
 
 export class SaveRefusedError extends Error {}

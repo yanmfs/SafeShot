@@ -17,6 +17,10 @@ export interface Settings {
   shortcut: string;
   // The format of the exported file: PNG is lossless, JPEG is smaller for photos.
   format: ExportFormat;
+  // Installed app only: look at each new screenshot and offer to cover what it finds.
+  watch: boolean;
+  launchAtLogin: boolean;
+  backgroundNoted: boolean;
 }
 
 export type ExportFormat = "png" | "jpeg";
@@ -30,6 +34,9 @@ export const defaultSettings: Settings = {
   ocrEngine: "auto",
   shortcut: "",
   format: "png",
+  watch: true,
+  launchAtLogin: true,
+  backgroundNoted: false,
 };
 
 const pick = <T extends string>(value: unknown, allowed: readonly T[], fallback: T): T =>
@@ -50,5 +57,9 @@ export function parseSettings(raw: unknown, os: Os = "windows"): Settings {
       typeof r.shortcut === "string" && r.shortcut !== "" ? r.shortcut : defaultShortcut(os),
     ocrEngine: pick(r.ocrEngine, ["auto", "tesseract"], defaultSettings.ocrEngine),
     format: pick(r.format, ["png", "jpeg"], defaultSettings.format),
+    watch: typeof r.watch === "boolean" ? r.watch : defaultSettings.watch,
+    launchAtLogin:
+      typeof r.launchAtLogin === "boolean" ? r.launchAtLogin : defaultSettings.launchAtLogin,
+    backgroundNoted: r.backgroundNoted === true,
   };
 }

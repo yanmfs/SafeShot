@@ -27,6 +27,7 @@ import {
   shareResult,
 } from "./features/doc/actions";
 import { useDoc } from "./features/doc/store";
+import { startBackground } from "./features/background/shots";
 import { install, touchFirst, useInstall } from "./features/install";
 import { AboutDialog } from "./features/settings/AboutDialog";
 import { SettingsDialog } from "./features/settings/SettingsDialog";
@@ -87,6 +88,7 @@ async function start() {
   await useApp.getState().hydrate();
   await setUpMenu();
   await openShared();
+  await startBackground();
   if (!platform.hasGlobalShortcut) return;
   const { shortcut } = useApp.getState().settings;
   await platform

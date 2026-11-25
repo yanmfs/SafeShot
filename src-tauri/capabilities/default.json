@@ -1,10 +1,14 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Permissions for the main window",
-  "windows": ["main"],
+  "description": "Permissions for the main window and the screenshot alert",
+  "windows": [
+    "main",
+    "alert"
+  ],
   "permissions": [
     "core:default",
+    "core:window:allow-hide",
     "core:window:allow-show",
     "core:window:allow-set-focus",
     "core:window:allow-unminimize",
@@ -17,7 +21,11 @@
     "store:default",
     {
       "identifier": "opener:allow-open-url",
-      "allow": [{ "url": "https://github.com/yanmfs/*" }]
+      "allow": [
+        {
+          "url": "https://github.com/yanmfs/*"
+        }
+      ]
     }
   ]
 }

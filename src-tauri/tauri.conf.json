@@ -10,6 +10,7 @@
     "frontendDist": "../dist"
   },
   "app": {
+    "macOSPrivateApi": true,
     "windows": [
       {
         "label": "main",
@@ -18,6 +19,7 @@
         "height": 800,
         "minWidth": 900,
         "minHeight": 600,
+        "visible": false,
         "dragDropEnabled": true
       }
     ],

@@ -1,7 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
+import { emitTo, listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { getCurrentWindow } from "@tauri-apps/api/window";
 import { readImage, writeImage } from "@tauri-apps/plugin-clipboard-manager";
 import { register, unregister } from "@tauri-apps/plugin-global-shortcut";
 import { open, save } from "@tauri-apps/plugin-dialog";
@@ -9,7 +8,15 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { load, type Store } from "@tauri-apps/plugin-store";
 import type { OcrPage } from "../core/detect";
 import { detectOs } from "../core/os";
-import { SaveRefusedError, type LoadedImage, type MenuAction, type Platform } from "./types";
+import {
+  SaveRefusedError,
+  type AlertAction,
+  type Background,
+  type LoadedImage,
+  type MenuAction,
+  type Platform,
+  type TrayAction,
+} from "./types";
 
 const IMAGE_EXTENSIONS = ["png", "jpg", "jpeg", "webp", "bmp", "gif", "heic", "heif"];
 
@@ -34,6 +41,35 @@ async function rgbaToPng(rgba: Uint8Array, width: number, height: number): Promi
   return new Uint8Array(await blob.arrayBuffer());
 }
 
+async function readClipboardImage(): Promise<LoadedImage | null> {
+  try {
+    const image = await readImage();
+    const { width, height } = await image.size();
+    return { bytes: await rgbaToPng(await image.rgba(), width, height), name: "clipboard.png" };
+  } catch {
+    return null;
+  }
+}
+
+const background: Background = {
+  watch: (enabled) => invoke("watch_screenshots", { enabled }),
+  onScreenshot: (handler) =>
+    listen<{ path: string | null }>("screenshot", ({ payload }) => {
+      const image = payload.path ? readFromDisk(payload.path) : readClipboardImage();
+      image.then((found) => found && handler(found)).catch(() => undefined);
+    }),
+  showAlert: (data) => invoke("show_alert", { data }),
+  closeAlert: () => invoke("close_alert"),
+  onAlertAction: (handler) => listen<AlertAction>("alert-action", (e) => handler(e.payload)),
+  sendAlertAction: (action) => emitTo("main", "alert-action", action),
+  onAlertUpdate: (handler) => listen<string>("alert-update", (e) => handler(e.payload)),
+  onHidden: (handler) => listen("hidden", () => handler()),
+  setTray: (labels, watching) => invoke("set_tray", { labels, watching }),
+  onTrayAction: (handler) => listen<TrayAction>("tray-action", (e) => handler(e.payload)),
+  setKeepRunning: (keepRunning) => invoke("set_background", { keepRunning }),
+  setLaunchAtLogin: (enabled) => invoke("set_launch_at_login", { enabled }),
+};
+
 export const tauri: Platform = {
   os: detectOs(navigator.userAgent),
   systemLocale: navigator.language,
@@ -43,12 +79,8 @@ export const tauri: Platform = {
       if (event.state === "Pressed") onPressed();
     }),
   unregisterShortcut: (accelerator) => unregister(accelerator),
-  bringToFront: async () => {
-    const win = getCurrentWindow();
-    await win.show();
-    await win.unminimize();
-    await win.setFocus();
-  },
+  // Through Rust, which also brings back the Dock icon that hiding the window removed on macOS.
+  bringToFront: () => invoke("show_main"),
   nativeOcr: (png) => invoke<OcrPage>("native_ocr", png),
   setMenuLabels: (labels) => invoke("set_menu_labels", { labels }),
   onMenuAction: (handler) => listen<MenuAction>("menu-action", (e) => handler(e.payload)),
@@ -60,16 +92,12 @@ export const tauri: Platform = {
     return Array.isArray(paths) ? Promise.all(paths.map(readFromDisk)) : [];
   },
   takeSharedImages: () => Promise.resolve([]),
-  readClipboardImage: async () => {
-    try {
-      const image = await readImage();
-      const { width, height } = await image.size();
-      return { bytes: await rgbaToPng(await image.rgba(), width, height), name: "clipboard.png" };
-    } catch {
-      return null;
-    }
+  readClipboardImage,
+  // Tells the screenshot watch that this clipboard change is SafeShot's own export.
+  copyImage: async (png) => {
+    await invoke("quiet_clipboard");
+    await writeImage(png);
   },
-  copyImage: (png) => writeImage(png),
   saveImage: async (bytes, suggestedName, originalPath) => {
     const jpeg = /\.jpe?g$/i.test(suggestedName);
     const target = await save({
@@ -107,4 +135,5 @@ export const tauri: Platform = {
     await s.save();
   },
   openUrl: (url) => openUrl(url),
+  background,
 };
