@@ -51,6 +51,7 @@ pub struct Page {
 }
 
 /// Width and height from the PNG header, so the caller does not have to send them separately.
+#[cfg(any(target_os = "macos", windows, test))]
 pub fn png_size(bytes: &[u8]) -> Option<(u32, u32)> {
     const SIGNATURE: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
     if bytes.len() < 24 || bytes[..8] != SIGNATURE || &bytes[12..16] != b"IHDR" {
