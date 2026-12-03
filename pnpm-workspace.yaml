@@ -1,2 +1,4 @@
 allowBuilds:
   tesseract.js: false
+minimumReleaseAgeExclude:
+  - pii-br@0.1.0
