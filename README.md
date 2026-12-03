@@ -110,6 +110,8 @@ No celular: arraste com um dedo para mover a imagem, use dois dedos para aproxim
 
 Faz: lê o texto da imagem no seu computador (com o leitor do próprio sistema, Vision no macOS e o OCR do Windows, e com o Tesseract em português e inglês como alternativa), procura CPF, CNPJ, RG e outros documentos com número de contexto (CNH, título de eleitor, CTPS, RENAVAM, chassi), PIS, CNS, telefone com DDD válido, e-mail, CEP, endereço, chave Pix e Pix copia e cola, cartão (com verificação Luhn), CVV e validade, códigos de verificação de SMS e WhatsApp, senhas e frases de recuperação de carteira, agência, conta e IBAN, linha digitável de boleto e chave de NF-e (com os dígitos verificadores), saldo e salário, placa, data de nascimento, nome rotulado (inclusive o "Para" dos comprovantes de Pix), CID e dados de saúde rotulados, coordenadas de GPS, IMEI, MAC e número de série, código de rastreio dos Correios, carteiras de cripto, perfis @, IP, credenciais conhecidas e URLs com segredo, QR Codes, códigos de barras e rostos, além de uma lista sua de termos para sempre ocultar. A exportação usa tarja sólida (preta, branca ou cinza), apaga metadados e confere os pixels da imagem gerada antes de entregá-la.
 
+Os detectores de texto ficam na biblioteca [pii-br](https://github.com/yanmfs/pii-br), que também serve para esconder dados pessoais em logs e em qualquer outro texto.
+
 Não faz:
 
 - Não garante achar tudo. O OCR erra em letra muito pequena, fundo com ruído ou fonte decorativa, e itens com confiança média aparecem como "Confira". A decisão final é sua.

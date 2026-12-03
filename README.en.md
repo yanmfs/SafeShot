@@ -108,6 +108,8 @@ On a phone: drag with one finger to move the image, pinch with two to zoom and t
 
 It reads the text in the image on your computer (with the system's own reader, Vision on macOS and Windows OCR, and Tesseract in Portuguese and English as a fallback) and looks for CPF, CNPJ, RG and other document numbers found next to a keyword (CNH, voter ID, CTPS, RENAVAM, chassis number), PIS, CNS, phone numbers with a valid area code, e-mail, CEP, addresses, Pix keys and Pix copy-and-paste codes, cards (Luhn-checked) with CVV and expiry, SMS and WhatsApp verification codes, passwords and wallet recovery phrases, bank branch, account and IBAN, boleto typed lines and NF-e keys (checked digit by digit), balances and salaries, license plates, birth dates, labelled names (including the "To" of Pix receipts), CID codes and labelled health data, GPS coordinates, IMEI, MAC and serial numbers, Correios tracking codes, crypto wallets, @ handles, IPs, known credential formats and URLs with secrets, QR codes, barcodes and faces, plus your own list of terms to always hide. Export uses solid bars (black, white or gray), strips metadata and checks the pixels of the generated image before handing it over.
 
+The text detectors live in the [pii-br](https://github.com/yanmfs/pii-br) library, which also hides personal data in logs and any other text.
+
 It does not:
 
 - Guarantee it finds everything. OCR struggles with very small text, noisy backgrounds or decorative fonts, and medium-confidence items show a "Check" tag. The final call is yours.
