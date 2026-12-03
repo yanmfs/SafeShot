@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { detect, faceDetections, type Category } from "../src/core/detect";
-import { isValidBoleto, isValidNfeKey, isValidTracking } from "../src/core/validate";
+import { isValidBoleto, isValidNfeKey, isValidTracking } from "pii-br";
 import {
   makeBoleto,
   makeImei,

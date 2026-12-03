@@ -1,3 +1,5 @@
+import { PII_TYPES } from "pii-br";
+
 export interface Box {
   x: number;
   y: number;
@@ -23,36 +25,8 @@ export interface OcrPage {
   faces?: Box[];
 }
 
-export const CATEGORIES = [
-  "cpf",
-  "cnpj",
-  "document",
-  "secret",
-  "phone",
-  "email",
-  "cep",
-  "address",
-  "pix",
-  "card",
-  "bank",
-  "plate",
-  "birthdate",
-  "name",
-  "ip",
-  "credential",
-  "url-secret",
-  "boleto",
-  "money",
-  "geo",
-  "device",
-  "tracking",
-  "crypto",
-  "handle",
-  "health",
-  "term",
-  "qr",
-  "face",
-] as const;
+// The text types come from pii-br; QR codes and faces are found in the picture itself.
+export const CATEGORIES = [...PII_TYPES, "qr", "face"] as const;
 
 export type Category = (typeof CATEGORIES)[number];
 export type Confidence = "high" | "medium";
@@ -65,11 +39,4 @@ export interface Detection {
   text: string;
   boxes: Box[];
   preview: string;
-}
-
-export interface Match {
-  category: Category;
-  confidence: Confidence;
-  start: number;
-  end: number;
 }

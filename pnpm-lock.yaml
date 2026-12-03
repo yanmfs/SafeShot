@@ -202,6 +202,9 @@ importers:
       lucide-react:
         specifier: ^1.70.0
         version: 1.70.0(@types/react@19.3.0)(react@19.3.1)
+      pii-br:
+        specifier: ^0.1.0
+        version: 0.1.0
       react:
         specifier: ^19.1.0
         version: 19.3.1
@@ -1628,6 +1631,11 @@ packages:
   picomatch@4.0.7:
     resolution: {integrity: sha512-qcJu88Q2IWqJsDD529JKMdwGm/dvInW4HvQnRwiH9JtihJvzGOscDtHE3x1pBKeUOTysQ8kVmLnJ2kJu7yhcGA==}
     engines: {node: '>=12'}
+
+  pii-br@0.1.0:
+    resolution: {integrity: sha512-qIrC3n7wyGrQ6GlpCwNzvd1bZ/rpzr/znxtUpU7apFP7KYOXolKGrLjqxg9srti9sdtVGyREL9/SjGmqkIt0aA==}
+    engines: {node: '>=20'}
+    hasBin: true
 
   playwright-core@1.65.0:
     resolution: {integrity: sha512-vNSKgH6YqtN7cdT/L334zo0a+YwkrpicyrHJlWWPIm/Q+Nn2SWInil01oT0mbu96U4GgoRtCYQD9CzJQgju+lA==}
@@ -3213,6 +3221,8 @@ snapshots:
   picocolors@1.1.1: {}
 
   picomatch@4.0.7: {}
+
+  pii-br@0.1.0: {}
 
   playwright-core@1.65.0: {}
 

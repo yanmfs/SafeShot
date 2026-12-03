@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { detect, type Category, type Detection } from "../src/core/detect";
-import { isValidCpf } from "../src/core/validate";
+import { isValidCpf } from "pii-br";
 import { makeCard, makeCnpj, makeCns, makeCpf, makePis } from "./helpers/generate";
 import { pageFromLines } from "./helpers/ocr";
 

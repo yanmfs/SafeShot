@@ -31,6 +31,7 @@
     "@tesseract.js-data/eng": "^1.0.0",
     "@tesseract.js-data/por": "^1.0.0",
     "lucide-react": "^1.70.0",
+    "pii-br": "^0.1.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "tesseract.js": "^7.0.0",
